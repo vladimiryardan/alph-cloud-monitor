@@ -1,0 +1,46 @@
+name: ALPH Cloud Monitor CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Project Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Verify project structure
+        run: |
+          test -f README.md
+          test -f .env.example
+          test -f app/lambda_function.py
+          test -f terraform/main.tf
+          test -f ansible/deploy.yml
+          test -f tests/test_lambda.py
+          echo "Project structure verified"
+
+      - name: Verify environment protection
+        run: |
+          git check-ignore .env
+          test -z "$(git ls-files -- .env)"
+          echo "Environment protection verified"
+
+      - name: Validate Python syntax
+        run: |
+          python -m compileall -q app tests
+          echo "Python syntax validation passed"
