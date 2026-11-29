@@ -1,0 +1,92 @@
+# ALPH Cloud Monitor
+
+A serverless website monitoring application built with
+AWS Lambda, Python, Terraform, and Ansible.
+
+## Project Overview
+
+ALPH Cloud Monitor is designed to monitor website
+availability, HTTP response codes, response times,
+and infrastructure health.
+
+The initial monitoring target is AtticLadderPH.com.
+
+## Objectives
+
+- Build a fully serverless monitoring application.
+- Provision AWS infrastructure using Terraform.
+- Automate packaging and deployment using Ansible.
+- Implement event-driven website monitoring.
+- Establish secure CI/CD using GitHub Actions and OIDC.
+- Apply AWS security and cost optimization practices.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Application development |
+| AWS Lambda | Serverless compute |
+| API Gateway | HTTPS web endpoint |
+| EventBridge | Scheduled monitoring |
+| DynamoDB | Monitoring history |
+| CloudWatch | Logging and observability |
+| Amazon SNS | Downtime notifications |
+| IAM | Access management |
+| Terraform | Infrastructure as Code |
+| Ansible | Deployment automation |
+| GitHub Actions | CI/CD |
+
+## Target Architecture
+
+```mermaid
+flowchart TD
+    EB[EventBridge] --> L1[Lambda Monitor]
+    L1 --> WEB[AtticLadderPH.com]
+    L1 --> DB[DynamoDB]
+    L1 --> CW[CloudWatch]
+    L1 --> SNS[Amazon SNS]
+    USER[Web Browser] --> API[API Gateway]
+    API --> L2[Lambda Dashboard]
+    L2 --> DB
+```
+
+## Project Structure
+
+- app/ - Python application and web interface
+- terraform/ - AWS infrastructure definitions
+- ansible/ - Deployment automation
+- tests/ - Application tests
+- docs/ - Technical documentation
+- .github/workflows/ - CI/CD pipelines
+
+## Development Roadmap
+
+- [ ] Project initialization
+- [ ] Python Lambda application
+- [ ] Terraform infrastructure
+- [ ] Ansible deployment automation
+- [ ] API Gateway integration
+- [ ] Website health monitoring
+- [ ] EventBridge scheduling
+- [ ] DynamoDB integration
+- [ ] Web monitoring dashboard
+- [ ] SNS notifications
+- [ ] GitHub Actions CI/CD
+- [ ] Security and documentation
+
+## Design Principles
+
+- Serverless-first architecture
+- Infrastructure as Code
+- Least-privilege IAM permissions
+- Automated and reproducible deployments
+- Cost-conscious infrastructure
+- Incremental development
+
+## Project Status
+
+Under active development.
+
+## Author
+
+Vladimir Yardan
