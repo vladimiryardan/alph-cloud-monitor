@@ -90,3 +90,19 @@ Under active development.
 ## Author
 
 Vladimir Yardan
+
+## Scheduled Monitoring
+
+The monitoring infrastructure now supports:
+
+- Automated website checks every five minutes
+- DynamoDB monitoring history with 90-day retention
+- State-based SNS outage and recovery notifications
+- CloudWatch execution logging
+- 29 automated Python tests
+- Ansible infrastructure smoke testing
+- JSON deployment reporting
+- GitHub Actions continuous integration
+
+See the [Scheduled Monitoring Documentation](docs/scheduled-monitoring.md)
+for configuration, deployment instructions, testing and known limitations.

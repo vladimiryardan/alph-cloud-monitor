@@ -49,15 +49,37 @@
       ansible.builtin.debug:
         msg: "All pre-flight checks passed."
 
+    - name: Create Python virtual environment
+      ansible.builtin.command:
+        cmd: python3 -m venv "{{ python_venv_dir }}"
+        creates: "{{ python_executable }}"
+
+    - name: Install Python dependencies
+      ansible.builtin.command:
+        argv:
+          - "{{ python_executable }}"
+          - -m
+          - pip
+          - install
+          - -r
+          - "{{ python_requirements_file }}"
+      register: pip_install
+      changed_when: "'Successfully installed' in pip_install.stdout"
+
+    - name: Verify Python dependency integrity
+      ansible.builtin.command:
+        cmd: "{{ python_executable }} -m pip check"
+      changed_when: false
+
     - name: Validate Python syntax
       ansible.builtin.command:
-        cmd: python3 -m compileall -q app tests
+        cmd: "{{ python_executable }} -m compileall -q app tests"
         chdir: "{{ project_root }}"
       changed_when: false
 
     - name: Run Python unit tests
       ansible.builtin.command:
-        cmd: python3 -m unittest discover -s tests -v
+        cmd: "{{ python_executable }} -m unittest discover -s tests -v"
         chdir: "{{ project_root }}"
       register: python_tests
       changed_when: false
@@ -84,6 +106,11 @@
         chdir: "{{ terraform_dir }}"
       changed_when: false
 
+    - name: Ensure build directory exists
+      ansible.builtin.file:
+        path: "{{ build_dir }}"
+        state: directory
+
     - name: Generate Terraform execution plan
       ansible.builtin.command:
         cmd: terraform plan -input=false -no-color -detailed-exitcode -out=tfplan
@@ -105,10 +132,110 @@
         - terraform_plan.rc == 2
       register: terraform_apply
 
-    - name: Ensure build directory exists
-      ansible.builtin.file:
-        path: "{{ build_dir }}"
-        state: directory
+    - name: Report pending infrastructure changes
+      ansible.builtin.debug:
+        msg: "PLAN_ONLY: Infrastructure changes detected. Apply is disabled. Live smoke tests skipped."
+      when:
+        - terraform_plan.rc == 2
+        - not (terraform_apply_enabled | bool)
+
+    - name: Save plan-only deployment report
+      ansible.builtin.copy:
+        content: "{{ plan_only_report | to_nice_json }}"
+        dest: "{{ build_dir }}/deployment-report.json"
+        mode: '0600'
+      vars:
+        plan_only_report:
+          project: "{{ project_name }}"
+          environment: "{{ deployment_environment }}"
+          region: "{{ aws_region }}"
+          python_tests: PASSED
+          terraform_validation: PASSED
+          terraform_changes_detected: true
+          terraform_apply_enabled: false
+          terraform_apply_executed: false
+          infrastructure_smoke_tests: SKIPPED
+          lambda_invocation: SKIPPED
+          deployment_status: PLAN_ONLY
+      when:
+        - terraform_plan.rc == 2
+        - not (terraform_apply_enabled | bool)
+
+    - name: End deployment when changes are pending approval
+      ansible.builtin.meta: end_play
+      when:
+        - terraform_plan.rc == 2
+        - not (terraform_apply_enabled | bool)
+
+    - name: Retrieve EventBridge Scheduler configuration
+      ansible.builtin.command:
+        cmd: >
+          aws scheduler get-schedule
+          --name {{ scheduler_name }}
+          --group-name {{ scheduler_group }}
+          --output json
+      register: scheduler_info
+      changed_when: false
+
+    - name: Verify EventBridge Scheduler
+      ansible.builtin.assert:
+        that:
+          - (scheduler_info.stdout | from_json).State == 'ENABLED'
+          - (scheduler_info.stdout | from_json).ScheduleExpression == scheduler_interval
+        fail_msg: "EventBridge Scheduler validation failed."
+        success_msg: "EventBridge Scheduler is enabled with the correct interval."
+
+    - name: Retrieve DynamoDB table configuration
+      ansible.builtin.command:
+        cmd: >
+          aws dynamodb describe-table
+          --table-name {{ dynamodb_table_name }}
+          --output json
+      register: dynamodb_info
+      changed_when: false
+
+    - name: Verify DynamoDB table
+      ansible.builtin.assert:
+        that:
+          - (dynamodb_info.stdout | from_json).Table.TableStatus == 'ACTIVE'
+          - (dynamodb_info.stdout | from_json).Table.BillingModeSummary.BillingMode == 'PAY_PER_REQUEST'
+          - (dynamodb_info.stdout | from_json).Table.DeletionProtectionEnabled
+        fail_msg: "DynamoDB table validation failed."
+        success_msg: "DynamoDB table is active and protected."
+
+    - name: Retrieve DynamoDB TTL configuration
+      ansible.builtin.command:
+        cmd: >
+          aws dynamodb describe-time-to-live
+          --table-name {{ dynamodb_table_name }}
+          --output json
+      register: dynamodb_ttl
+      changed_when: false
+
+    - name: Verify DynamoDB TTL
+      ansible.builtin.assert:
+        that:
+          - (dynamodb_ttl.stdout | from_json).TimeToLiveDescription.TimeToLiveStatus == 'ENABLED'
+          - (dynamodb_ttl.stdout | from_json).TimeToLiveDescription.AttributeName == 'expires_at'
+        fail_msg: "DynamoDB TTL validation failed."
+        success_msg: "DynamoDB TTL is enabled."
+
+    - name: Retrieve SNS topic configuration
+      ansible.builtin.command:
+        cmd: >
+          aws sns get-topic-attributes
+          --topic-arn {{ sns_topic_arn }}
+          --output json
+      register: sns_info
+      changed_when: false
+
+    - name: Verify SNS subscription
+      ansible.builtin.assert:
+        that:
+          - ((sns_info.stdout | from_json).Attributes.SubscriptionsConfirmed | int) == 1
+          - ((sns_info.stdout | from_json).Attributes.SubscriptionsPending | int) == 0
+        fail_msg: "SNS subscription validation failed."
+        success_msg: "SNS has one confirmed subscription and no pending subscriptions."
 
     - name: Invoke AWS Lambda monitor
       ansible.builtin.command:
@@ -172,6 +299,16 @@
           terraform_changes_detected: "{{ terraform_plan.rc == 2 }}"
           terraform_apply_enabled: "{{ terraform_apply_enabled | bool }}"
           terraform_apply_executed: "{{ not (terraform_apply.skipped | default(true)) }}"
+          eventbridge_scheduler: PASSED
+          scheduler_state: "{{ (scheduler_info.stdout | from_json).State }}"
+          scheduler_interval: "{{ scheduler_interval }}"
+          dynamodb_validation: PASSED
+          dynamodb_table: "{{ dynamodb_table_name }}"
+          dynamodb_status: "{{ (dynamodb_info.stdout | from_json).Table.TableStatus }}"
+          dynamodb_ttl: "{{ (dynamodb_ttl.stdout | from_json).TimeToLiveDescription.TimeToLiveStatus }}"
+          sns_validation: PASSED
+          sns_confirmed_subscriptions: "{{ (sns_info.stdout | from_json).Attributes.SubscriptionsConfirmed | int }}"
+          sns_pending_subscriptions: "{{ (sns_info.stdout | from_json).Attributes.SubscriptionsPending | int }}"
           lambda_invocation: PASSED
           website_status: "{{ monitor_result.status }}"
           http_status: "{{ monitor_result.status_code }}"

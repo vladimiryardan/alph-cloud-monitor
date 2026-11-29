@@ -12,3 +12,17 @@ lambda_function_name: "{{ project_name }}-{{ deployment_environment }}-monitor"
 monitor_url: "https://atticladderph.com"
 
 terraform_apply_enabled: false
+
+# Python dependency management
+python_venv_dir: "{{ project_root }}/.venv"
+python_executable: "{{ python_venv_dir }}/bin/python"
+python_requirements_file: "{{ project_root }}/requirements.txt"
+
+# Monitoring infrastructure
+scheduler_name: "{{ project_name }}-{{ deployment_environment }}-schedule"
+scheduler_group: default
+scheduler_interval: "rate(5 minutes)"
+dynamodb_table_name: "{{ project_name }}-{{ deployment_environment }}-history"
+sns_topic_name: "{{ project_name }}-{{ deployment_environment }}-alerts"
+aws_account_id: "789655958476"
+sns_topic_arn: "arn:aws:sns:{{ aws_region }}:{{ aws_account_id }}:{{ sns_topic_name }}"

@@ -40,7 +40,10 @@ resource "aws_lambda_function" "monitor" {
 
   environment {
     variables = {
-      MONITOR_URL = var.monitor_url
+      MONITOR_URL    = var.monitor_url
+      DYNAMODB_TABLE = aws_dynamodb_table.monitor_history.name
+      RETENTION_DAYS = "90"
+      SNS_TOPIC_ARN  = aws_sns_topic.monitor_alerts.arn
     }
   }
 
