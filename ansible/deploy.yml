@@ -1,0 +1,190 @@
+---
+- name: ALPH Cloud Monitor Deployment
+  hosts: deployment
+  gather_facts: false
+
+  environment:
+    AWS_PROFILE: "{{ aws_profile }}"
+    AWS_REGION: "{{ aws_region }}"
+    AWS_DEFAULT_REGION: "{{ aws_region }}"
+
+  tasks:
+    - name: Display deployment configuration
+      ansible.builtin.debug:
+        msg:
+          - "Project: {{ project_name }}"
+          - "Environment: {{ deployment_environment }}"
+          - "Region: {{ aws_region }}"
+          - "Lambda: {{ lambda_function_name }}"
+          - "Apply enabled: {{ terraform_apply_enabled }}"
+
+    - name: Verify required development tools
+      ansible.builtin.command:
+        argv:
+          - "{{ item }}"
+          - "--version"
+      loop:
+        - aws
+        - terraform
+        - python3
+        - git
+        - zip
+      changed_when: false
+
+    - name: Verify AWS identity
+      ansible.builtin.command:
+        cmd: aws sts get-caller-identity --output json
+      register: aws_identity
+      changed_when: false
+
+    - name: Validate AWS deployment identity
+      ansible.builtin.assert:
+        that:
+          - (aws_identity.stdout | from_json).Account == '789655958476'
+          - (aws_identity.stdout | from_json).Arn == 'arn:aws:iam::789655958476:user/alph-cloud-monitor-deployer'
+        fail_msg: "Unexpected AWS deployment identity."
+        success_msg: "AWS deployment identity verified."
+
+    - name: Confirm pre-flight completion
+      ansible.builtin.debug:
+        msg: "All pre-flight checks passed."
+
+    - name: Validate Python syntax
+      ansible.builtin.command:
+        cmd: python3 -m compileall -q app tests
+        chdir: "{{ project_root }}"
+      changed_when: false
+
+    - name: Run Python unit tests
+      ansible.builtin.command:
+        cmd: python3 -m unittest discover -s tests -v
+        chdir: "{{ project_root }}"
+      register: python_tests
+      changed_when: false
+
+    - name: Display Python test results
+      ansible.builtin.debug:
+        msg: "{{ python_tests.stderr_lines }}"
+
+    - name: Check Terraform formatting
+      ansible.builtin.command:
+        cmd: terraform fmt -check -recursive
+        chdir: "{{ terraform_dir }}"
+      changed_when: false
+
+    - name: Initialize Terraform providers
+      ansible.builtin.command:
+        cmd: terraform init -input=false -lockfile=readonly
+        chdir: "{{ terraform_dir }}"
+      changed_when: false
+
+    - name: Validate Terraform configuration
+      ansible.builtin.command:
+        cmd: terraform validate
+        chdir: "{{ terraform_dir }}"
+      changed_when: false
+
+    - name: Generate Terraform execution plan
+      ansible.builtin.command:
+        cmd: terraform plan -input=false -no-color -detailed-exitcode -out=tfplan
+        chdir: "{{ terraform_dir }}"
+      register: terraform_plan
+      failed_when: terraform_plan.rc not in [0, 2]
+      changed_when: terraform_plan.rc == 2
+
+    - name: Display Terraform execution plan
+      ansible.builtin.debug:
+        msg: "{{ terraform_plan.stdout_lines }}"
+
+    - name: Apply approved Terraform changes
+      ansible.builtin.command:
+        cmd: terraform apply -input=false tfplan
+        chdir: "{{ terraform_dir }}"
+      when:
+        - terraform_apply_enabled | bool
+        - terraform_plan.rc == 2
+      register: terraform_apply
+
+    - name: Ensure build directory exists
+      ansible.builtin.file:
+        path: "{{ build_dir }}"
+        state: directory
+
+    - name: Invoke AWS Lambda monitor
+      ansible.builtin.command:
+        argv:
+          - aws
+          - lambda
+          - invoke
+          - --function-name
+          - "{{ lambda_function_name }}"
+          - --region
+          - "{{ aws_region }}"
+          - --cli-binary-format
+          - raw-in-base64-out
+          - --payload
+          - '{}'
+          - "{{ build_dir }}/response.json"
+      register: lambda_invocation
+      changed_when: false
+
+    - name: Verify Lambda invocation
+      ansible.builtin.assert:
+        that:
+          - (lambda_invocation.stdout | from_json).StatusCode == 200
+          - "'FunctionError' not in (lambda_invocation.stdout | from_json)"
+        fail_msg: "Lambda invocation failed."
+        success_msg: "Lambda invocation successful."
+
+    - name: Read Lambda response
+      ansible.builtin.slurp:
+        src: "{{ build_dir }}/response.json"
+      register: lambda_response
+
+    - name: Parse monitoring result
+      ansible.builtin.set_fact:
+        monitor_result: "{{ lambda_response.content | b64decode | from_json }}"
+
+    - name: Verify website health
+      ansible.builtin.assert:
+        that:
+          - monitor_result.url == monitor_url
+          - monitor_result.status == 'UP'
+          - monitor_result.status_code == 200
+          - monitor_result.error == None
+        fail_msg: "Website smoke test failed."
+        success_msg: "Website is healthy."
+
+    - name: Display monitoring results
+      ansible.builtin.debug:
+        var: monitor_result
+
+    - name: Generate deployment report
+      ansible.builtin.set_fact:
+        deployment_report:
+          project: "{{ project_name }}"
+          environment: "{{ deployment_environment }}"
+          region: "{{ aws_region }}"
+          lambda_function: "{{ lambda_function_name }}"
+          aws_identity: "{{ (aws_identity.stdout | from_json).Arn }}"
+          python_tests: PASSED
+          terraform_validation: PASSED
+          terraform_changes_detected: "{{ terraform_plan.rc == 2 }}"
+          terraform_apply_enabled: "{{ terraform_apply_enabled | bool }}"
+          terraform_apply_executed: "{{ not (terraform_apply.skipped | default(true)) }}"
+          lambda_invocation: PASSED
+          website_status: "{{ monitor_result.status }}"
+          http_status: "{{ monitor_result.status_code }}"
+          response_time_ms: "{{ monitor_result.response_time_ms }}"
+          timestamp: "{{ monitor_result.timestamp }}"
+          deployment_status: SUCCESS
+
+    - name: Save deployment report
+      ansible.builtin.copy:
+        content: "{{ deployment_report | to_nice_json }}"
+        dest: "{{ build_dir }}/deployment-report.json"
+        mode: '0600'
+
+    - name: Display deployment report
+      ansible.builtin.debug:
+        var: deployment_report
