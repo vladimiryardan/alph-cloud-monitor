@@ -1,0 +1,17 @@
+# Default text normalization
+* text=auto eol=lf
+
+# Source code and configuration
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.tf text eol=lf
+*.sh text eol=lf
+*.ini text eol=lf
+*.md text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.zip binary
