@@ -44,3 +44,10 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Terraform execution plans
+**/tfplan
+*.tfplan
+
+# Generated build artifacts
+/build/

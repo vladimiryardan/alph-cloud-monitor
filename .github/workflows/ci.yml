@@ -48,3 +48,17 @@ jobs:
       - name: Run Python unit tests
         run: |
           python -m unittest discover -s tests -v
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.14.0'
+
+      - name: Check Terraform formatting
+        run: terraform -chdir=terraform fmt -check -recursive
+
+      - name: Initialize Terraform
+        run: terraform -chdir=terraform init -backend=false -lockfile=readonly
+
+      - name: Validate Terraform configuration
+        run: terraform -chdir=terraform validate
