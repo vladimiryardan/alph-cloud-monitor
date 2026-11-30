@@ -25,6 +25,57 @@ jobs:
       AWS_PAGER: ""
 
     steps:
+      - name: Inspect OIDC claims
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import json
+          import base64
+          import urllib.request
+          import urllib.parse
+
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          token = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+
+          separator = "&" if "?" in url else "?"
+          url += separator + urllib.parse.urlencode({
+              "audience": "sts.amazonaws.com"
+          })
+
+          request = urllib.request.Request(
+              url, headers={"Authorization": "Bearer " + token}
+          )
+
+          with urllib.request.urlopen(request, timeout=20) as r:
+              jwt = json.load(r)["value"]
+
+          payload = jwt.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+
+          print("=== OIDC CLAIMS ===")
+          for key in [
+              "iss", "aud", "sub", "repository",
+              "repository_id", "repository_owner_id",
+              "ref", "event_name", "workflow_ref",
+              "environment"
+          ]:
+              print(f"{key}: {claims.get(key, 'ABSENT')}")
+
+          expected = {
+              "iss": "https://token.actions.githubusercontent.com",
+              "aud": "sts.amazonaws.com",
+              "sub": "repo:vladimiryardan/alph-cloud-monitor:ref:refs/heads/main",
+              "ref": "refs/heads/main"
+          }
+
+          print("=== CLAIM COMPARISON ===")
+          for key, value in expected.items():
+              result = "MATCH" if claims.get(key) == value else "MISMATCH"
+              print(f"{key}: {result}")
+          PY
+
       - name: Authenticate with AWS
         uses: aws-actions/configure-aws-credentials@v5
         with:
