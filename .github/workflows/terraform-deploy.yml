@@ -1,6 +1,6 @@
 name: ALPH Terraform Deploy
 'on':
-  workflow_dispatch: ''
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -28,7 +28,7 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
       with:
-        persist-credentials: 'false'
+        persist-credentials: false
     - name: Validate required configuration
       env:
         TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
@@ -90,7 +90,7 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
       with:
-        persist-credentials: 'false'
+        persist-credentials: false
     - name: Validate required configuration
       env:
         TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
