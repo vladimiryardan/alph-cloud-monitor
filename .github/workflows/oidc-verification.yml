@@ -1,0 +1,99 @@
+name: AWS OIDC Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alph-oidc-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-plan:
+    name: Verify Planning Role
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      id-token: write
+      contents: read
+
+    env:
+      AWS_PAGER: ""
+
+    steps:
+      - name: Authenticate with AWS
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::789655958476:role/alph-cloud-monitor-github-plan
+          aws-region: ap-northeast-1
+          role-session-name: github-oidc-plan-${{ github.run_id }}
+          role-duration-seconds: 900
+          allowed-account-ids: "789655958476"
+
+      - name: Verify planning identity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARN=$(aws sts get-caller-identity \
+            --query Arn --output text)
+
+          [[ "$ARN" == arn:aws:sts::789655958476:assumed-role/alph-cloud-monitor-github-plan/* ]]
+
+          aws s3api head-object \
+            --bucket alph-cloud-monitor-tfstate-789655958476 \
+            --key dev/terraform.tfstate \
+            --query ServerSideEncryption \
+            --output text
+
+          echo "Planning OIDC authentication: PASS"
+          echo "Remote state access: PASS"
+
+  verify-deploy:
+    name: Verify Deployment Role
+    needs: verify-plan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: dev
+
+    permissions:
+      id-token: write
+      contents: read
+
+    env:
+      AWS_PAGER: ""
+
+    steps:
+      - name: Authenticate with AWS
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::789655958476:role/alph-cloud-monitor-github-deploy
+          aws-region: ap-northeast-1
+          role-session-name: github-oidc-deploy-${{ github.run_id }}
+          role-duration-seconds: 900
+          allowed-account-ids: "789655958476"
+
+      - name: Verify deployment identity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ARN=$(aws sts get-caller-identity \
+            --query Arn --output text)
+
+          [[ "$ARN" == arn:aws:sts::789655958476:assumed-role/alph-cloud-monitor-github-deploy/* ]]
+
+          aws s3api head-object \
+            --bucket alph-cloud-monitor-tfstate-789655958476 \
+            --key dev/terraform.tfstate \
+            --query ServerSideEncryption \
+            --output text
+
+          echo "Deployment OIDC authentication: PASS"
+          echo "Remote state access: PASS"
+          echo "Terraform apply: NOT EXECUTED"
