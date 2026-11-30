@@ -26,3 +26,18 @@ dynamodb_table_name: "{{ project_name }}-{{ deployment_environment }}-history"
 sns_topic_name: "{{ project_name }}-{{ deployment_environment }}-alerts"
 aws_account_id: "789655958476"
 sns_topic_arn: "arn:aws:sns:{{ aws_region }}:{{ aws_account_id }}:{{ sns_topic_name }}"
+
+# Authentication modes: local, oidc-plan, oidc-deploy
+aws_auth_mode: local
+
+aws_execution_environment: >-
+  {{
+    {
+      'AWS_REGION': aws_region,
+      'AWS_DEFAULT_REGION': aws_region,
+      'AWS_PAGER': ''
+    } | combine(
+      {'AWS_PROFILE': aws_profile}
+      if aws_auth_mode == 'local' else {}
+    )
+  }}

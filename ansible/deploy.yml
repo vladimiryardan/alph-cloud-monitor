@@ -3,12 +3,39 @@
   hosts: deployment
   gather_facts: false
 
-  environment:
-    AWS_PROFILE: "{{ aws_profile }}"
-    AWS_REGION: "{{ aws_region }}"
-    AWS_DEFAULT_REGION: "{{ aws_region }}"
+  environment: "{{ aws_execution_environment }}"
 
   tasks:
+    - name: Validate authentication mode
+      ansible.builtin.assert:
+        that:
+          - aws_auth_mode in ['local', 'oidc-plan', 'oidc-deploy']
+          - aws_auth_mode != 'oidc-plan' or not (terraform_apply_enabled | bool)
+        fail_msg: "Invalid authentication mode or unauthorized apply."
+
+    - name: Reject conflicting local credentials
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'AWS_ACCESS_KEY_ID') == ''
+          - lookup('env', 'AWS_SECRET_ACCESS_KEY') == ''
+          - lookup('env', 'AWS_SESSION_TOKEN') == ''
+          - lookup('env', 'AWS_DEFAULT_PROFILE') in ['', aws_profile]
+        fail_msg: "Local mode requires profile-based credentials."
+      when: aws_auth_mode == 'local'
+      no_log: true
+
+    - name: Validate OIDC credential environment
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'AWS_PROFILE') == ''
+          - lookup('env', 'AWS_DEFAULT_PROFILE') == ''
+          - lookup('env', 'AWS_ACCESS_KEY_ID') | length > 0
+          - lookup('env', 'AWS_SECRET_ACCESS_KEY') | length > 0
+          - lookup('env', 'AWS_SESSION_TOKEN') | length > 0
+        fail_msg: "OIDC requires temporary environment credentials without profiles."
+      when: aws_auth_mode != 'local'
+      no_log: true
+
     - name: Display deployment configuration
       ansible.builtin.debug:
         msg:
@@ -40,10 +67,29 @@
     - name: Validate AWS deployment identity
       ansible.builtin.assert:
         that:
-          - (aws_identity.stdout | from_json).Account == '789655958476'
-          - (aws_identity.stdout | from_json).Arn == 'arn:aws:iam::789655958476:user/alph-cloud-monitor-deployer'
+          - (aws_identity.stdout | from_json).Account == aws_account_id
+          - >-
+            (
+              aws_auth_mode == 'local' and
+              (aws_identity.stdout | from_json).Arn ==
+              'arn:aws:iam::789655958476:user/alph-cloud-monitor-deployer'
+            ) or (
+              aws_auth_mode == 'oidc-plan' and
+              (aws_identity.stdout | from_json).Arn.startswith(
+                'arn:aws:sts::789655958476:assumed-role/alph-cloud-monitor-github-plan/'
+              )
+            ) or (
+              aws_auth_mode == 'oidc-deploy' and
+              (aws_identity.stdout | from_json).Arn.startswith(
+                'arn:aws:sts::789655958476:assumed-role/alph-cloud-monitor-github-deploy/'
+              )
+            )
         fail_msg: "Unexpected AWS deployment identity."
         success_msg: "AWS deployment identity verified."
+
+    - name: Stop after authentication verification
+      ansible.builtin.meta: end_play
+      when: aws_authentication_only | default(false) | bool
 
     - name: Confirm pre-flight completion
       ansible.builtin.debug:
@@ -130,19 +176,35 @@
       register: terraform_plan
       failed_when: terraform_plan.rc not in [0, 2]
       changed_when: terraform_plan.rc == 2
+      no_log: "{{ aws_auth_mode != 'local' }}"
 
     - name: Display Terraform execution plan
       ansible.builtin.debug:
         msg: "{{ terraform_plan.stdout_lines }}"
+      when: aws_auth_mode == 'local'
+
+    - name: Display sanitized OIDC plan result
+      ansible.builtin.debug:
+        msg:
+          - "Terraform plan exit code: {{ terraform_plan.rc }}"
+          - "Changes detected: {{ terraform_plan.rc == 2 }}"
+      when: aws_auth_mode != 'local'
+
+    - name: End OIDC planning execution
+      ansible.builtin.meta: end_play
+      when: aws_auth_mode == 'oidc-plan'
+
 
     - name: Apply approved Terraform changes
       ansible.builtin.command:
         cmd: terraform apply -input=false tfplan
         chdir: "{{ terraform_dir }}"
       when:
+        - aws_auth_mode in ['local', 'oidc-deploy']
         - terraform_apply_enabled | bool
         - terraform_plan.rc == 2
       register: terraform_apply
+      no_log: "{{ aws_auth_mode != 'local' }}"
 
     - name: Report pending infrastructure changes
       ansible.builtin.debug:

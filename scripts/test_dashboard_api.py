@@ -12,8 +12,17 @@ REGION = os.environ.get(
     "AWS_REGION", "ap-northeast-1"
 )
 
-PROFILE = os.environ.get(
-    "AWS_PROFILE", "alph-cloud-monitor"
+TEMPORARY_CREDENTIALS = all(
+    os.environ.get(key) for key in (
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+    )
+)
+
+PROFILE = (
+    None if TEMPORARY_CREDENTIALS
+    else os.environ.get("AWS_PROFILE", "alph-cloud-monitor")
 )
 
 BASE_URL = os.environ["DASHBOARD_API_URL"].rstrip("/")
