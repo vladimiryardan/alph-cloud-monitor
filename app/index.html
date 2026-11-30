@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALPH Cloud Monitor</title>
+
+    <style>
+        :root {
+            --background: #0f172a;
+            --surface: #1e293b;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --blue: #38bdf8;
+            --green: #4ade80;
+            --red: #f87171;
+            --yellow: #fbbf24;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--text);
+            font-family: system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 1280px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 20px;
+            margin-bottom: 24px;
+        }
+
+        h1 { font-size: 24px; margin: 0; }
+        h2 { font-size: 17px; margin-top: 0; }
+
+        .muted {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        button {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button.active {
+            background: #2563eb;
+            border-color: #2563eb;
+        }
+
+        button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .metric-label {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .7px;
+        }
+
+        .metric-value {
+            font-size: 28px;
+            font-weight: 700;
+            margin-top: 12px;
+        }
+
+        .green { color: var(--green); }
+        .blue { color: var(--blue); }
+        .red { color: var(--red); }
+        .yellow { color: var(--yellow); }
+
+        .section { margin-top: 20px; }
+
+        .status {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .progress {
+            height: 10px;
+            background: var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 16px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--blue);
+            transition: width .3s;
+        }
+
+        .chart {
+            min-height: 220px;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+        }
+
+        .table-wrapper { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        footer {
+            margin-top: 30px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .metrics {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 480px) {
+            main { padding: 14px; }
+            .metrics { grid-template-columns: 1fr; }
+            .metric-value { font-size: 24px; }
+        }
+    </style>
+</head>
+
+<body>
+<main>
+    <header>
+        <div>
+            <h1>ALPH CLOUD MONITOR</h1>
+            <p class="muted">
+                Infrastructure &amp; Availability Monitoring
+            </p>
+        </div>
+
+        <div id="connection-status" class="status yellow">
+            &#9679; NOT CONNECTED
+        </div>
+    </header>
+
+    <section>
+        <h2>AtticLadderPH.com</h2>
+        <div class="muted">
+            AWS Tokyo &middot; ap-northeast-1
+            &middot; 5-minute monitoring interval
+        </div>
+
+        <div class="toolbar">
+            <button class="active" data-period="24h"
+                    aria-pressed="true">24 Hours</button>
+            <button data-period="7d"
+                    aria-pressed="false">7 Days</button>
+            <button data-period="30d"
+                    aria-pressed="false">30 Days</button>
+            <button id="refresh-button" disabled>Refresh</button>
+        </div>
+    </section>
+
+    <section class="metrics">
+        <div class="card">
+            <div class="metric-label">Observed Availability</div>
+            <div id="availability" class="metric-value">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Average Response</div>
+            <div id="average-response" class="metric-value blue">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Total Checks</div>
+            <div id="total-checks" class="metric-value">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Failed Checks</div>
+            <div id="failed-checks" class="metric-value">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Fastest Response</div>
+            <div id="minimum-response" class="metric-value blue">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Slowest Response</div>
+            <div id="maximum-response" class="metric-value">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">HTTP Status</div>
+            <div id="http-status" class="metric-value">--</div>
+        </div>
+
+        <div class="card">
+            <div class="metric-label">Latest Response</div>
+            <div id="latest-response" class="metric-value">--</div>
+        </div>
+    </section>
+
+    <section class="card section">
+        <h2>Response Time History</h2>
+        <div id="response-chart" class="chart">
+            Waiting for authenticated monitoring data
+        </div>
+    </section>
+
+    <section class="card section">
+        <h2>Monitoring Coverage</h2>
+
+        <div id="coverage-percentage" class="metric-value blue">
+            --
+        </div>
+
+        <div class="progress">
+            <div id="coverage-bar" class="progress-fill"></div>
+        </div>
+
+        <div id="coverage-details" class="muted">
+            No monitoring data loaded
+        </div>
+    </section>
+
+    <section class="card section">
+        <h2>Recent Monitoring Activity</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Status</th>
+                        <th>HTTP Code</th>
+                        <th>Response Time</th>
+                    </tr>
+                </thead>
+
+                <tbody id="history-body">
+                    <tr>
+                        <td colspan="4" class="muted">
+                            Waiting for monitoring records
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <footer class="muted">
+        <span>Powered by AWS Serverless</span>
+        <span id="last-updated">Last updated: --</span>
+        <span>ALPH Cloud Monitor v1.0</span>
+    </footer>
+</main>
+
+<script src="/dashboard.js"></script>
+</body>
+</html>

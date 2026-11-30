@@ -77,34 +77,37 @@
         chdir: "{{ project_root }}"
       changed_when: false
 
-    - name: Run Python unit tests
-      ansible.builtin.command:
-        cmd: "{{ python_executable }} -m unittest discover -s tests -v"
-        chdir: "{{ project_root }}"
-      register: python_tests
-      changed_when: false
-
-    - name: Display Python test results
-      ansible.builtin.debug:
-        msg: "{{ python_tests.stderr_lines }}"
-
-    - name: Check Terraform formatting
-      ansible.builtin.command:
-        cmd: terraform fmt -check -recursive
-        chdir: "{{ terraform_dir }}"
-      changed_when: false
-
     - name: Initialize Terraform providers
       ansible.builtin.command:
         cmd: terraform init -input=false -lockfile=readonly
         chdir: "{{ terraform_dir }}"
       changed_when: false
 
-    - name: Validate Terraform configuration
+
+    - name: Execute centralized mandatory local tests
       ansible.builtin.command:
-        cmd: terraform validate
-        chdir: "{{ terraform_dir }}"
+        argv:
+          - bash
+          - scripts/test.sh
+        chdir: "{{ project_root }}"
+      register: centralized_tests
       changed_when: false
+      failed_when: false
+
+    - name: Display centralized verification report
+      ansible.builtin.debug:
+        msg: "{{ centralized_tests.stdout_lines | default([]) }}"
+
+    - name: Enforce mandatory testing result
+      ansible.builtin.assert:
+        that:
+          - centralized_tests.rc == 0
+          - "'Overall status : PASS' in centralized_tests.stdout"
+        fail_msg: >-
+          Mandatory local testing failed.
+          Exit code: {{ centralized_tests.rc }}
+          Terraform planning is blocked.
+        success_msg: Mandatory local testing passed.
 
     - name: Ensure build directory exists
       ansible.builtin.file:

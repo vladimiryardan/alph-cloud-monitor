@@ -54,3 +54,6 @@ Thumbs.db
 
 # Terraform state backups
 *.tfstate.*
+
+# Private AWS IAM policy definitions
+/iam/

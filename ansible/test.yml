@@ -1,0 +1,78 @@
+---
+- name: ALPH Cloud Monitor Centralized Testing
+  hosts: deployment
+  gather_facts: false
+
+  vars:
+    test_mode: local
+    test_dry_run: false
+    test_allow_live: false
+    test_base: ""
+
+  environment:
+    AWS_PAGER: ""
+    GIT_PAGER: cat
+    PAGER: cat
+    ANSIBLE_CONFIG: "{{ project_root }}/ansible.cfg"
+
+  tasks:
+    - name: Validate testing configuration
+      ansible.builtin.assert:
+        that:
+          - test_mode in ['local', 'changed', 'smoke', 'full']
+          - test_mode not in ['smoke', 'full'] or (test_allow_live | bool)
+          - test_mode == 'changed' or (test_base | length == 0)
+          - test_mode != 'local' or not (test_allow_live | bool)
+          - not ansible_check_mode
+        fail_msg: >-
+          Invalid testing configuration.
+          Smoke and full modes require test_allow_live=true.
+          A base reference is supported only in changed mode.
+          Use test_dry_run=true instead of Ansible check mode.
+
+    - name: Build centralized runner arguments
+      ansible.builtin.set_fact:
+        test_runner_argv: >-
+          {{
+            ['bash', 'scripts/test.sh']
+            + (['--changed'] if test_mode == 'changed' else [])
+            + (['--smoke'] if test_mode == 'smoke' else [])
+            + (['--full'] if test_mode == 'full' else [])
+            + (['--allow-live'] if test_allow_live | bool else [])
+            + (['--dry-run'] if test_dry_run | bool else [])
+            + (['--base', test_base] if test_base | length > 0 else [])
+          }}
+
+    - name: Display testing configuration
+      ansible.builtin.debug:
+        msg:
+          mode: "{{ test_mode }}"
+          dry_run: "{{ test_dry_run | bool }}"
+          live_authorized: "{{ test_allow_live | bool }}"
+          command: "{{ test_runner_argv }}"
+
+    - name: Execute centralized test runner
+      ansible.builtin.command:
+        argv: "{{ test_runner_argv }}"
+        chdir: "{{ project_root }}"
+      register: centralized_tests
+      changed_when: false
+      failed_when: false
+
+    - name: Display centralized verification report
+      ansible.builtin.debug:
+        msg: "{{ centralized_tests.stdout_lines | default([]) }}"
+
+    - name: Display runner errors
+      ansible.builtin.debug:
+        msg: "{{ centralized_tests.stderr_lines }}"
+      when: centralized_tests.stderr | default('') | length > 0
+
+    - name: Enforce testing result
+      ansible.builtin.assert:
+        that:
+          - centralized_tests.rc == 0
+        fail_msg: >-
+          Centralized testing failed.
+          Exit code: {{ centralized_tests.rc }}
+        success_msg: Centralized testing completed successfully.

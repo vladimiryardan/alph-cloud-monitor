@@ -6,18 +6,52 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      test_mode:
+        description: Local testing mode
+        type: choice
+        options:
+          - local
+          - tagged
+        default: local
+      test_tag:
+        description: Test tag for tagged mode
+        type: string
+        default: unit
 
 permissions:
   contents: read
+
+concurrency:
+  group: alph-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
     name: Project Validation
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      AWS_PAGER: ""
+      GIT_PAGER: cat
+      PAGER: cat
+      AWS_EC2_METADATA_DISABLED: "true"
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      CI_REPORT_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      ANSIBLE_CONFIG: ${{ github.workspace }}/ansible.cfg
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -29,9 +63,20 @@ jobs:
           test -f README.md
           test -f .env.example
           test -f app/lambda_function.py
+          test -f app/dashboard.py
           test -f terraform/main.tf
           test -f ansible/deploy.yml
+          test -f ansible/test.yml
           test -f tests/test_lambda.py
+          test -f tests/registry.json
+          test -f scripts/test.sh
+          test -f scripts/test_ci.sh
+          test -f scripts/ci_report.sh
+          test -f scripts/ci_summary.py
+          test -f scripts/ci_artifact_security.py
+          test -f scripts/test_runner.py
+          test -f scripts/git_changes.py
+          test -f scripts/dependency_resolver.py
           echo "Project structure verified"
 
       - name: Verify environment protection
@@ -43,34 +88,29 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
 
+      - name: Install Ansible
+        run: python -m pip install ansible-core==2.20.1
+
       - name: Verify Python dependency integrity
         run: python -m pip check
 
       - name: Validate Python syntax
         run: |
-          python -m compileall -q app tests
+          python -m compileall -q app tests scripts
           echo "Python syntax validation passed"
-
-      - name: Run Python unit tests
-        run: |
-          python -m unittest discover -s tests -v
 
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: '1.14.0'
-
-      - name: Check Terraform formatting
-        run: terraform -chdir=terraform fmt -check -recursive
+          terraform_wrapper: false
 
       - name: Initialize Terraform
-        run: terraform -chdir=terraform init -backend=false -lockfile=readonly
-
-      - name: Validate Terraform configuration
-        run: terraform -chdir=terraform validate
-
-      - name: Install Ansible
-        run: python -m pip install ansible-core==2.20.1
+        run: |
+          terraform -chdir=terraform init \
+            -backend=false \
+            -input=false \
+            -lockfile=readonly
 
       - name: Verify Ansible installation
         run: ansible --version
@@ -78,5 +118,39 @@ jobs:
       - name: Validate Ansible inventory
         run: ansible-inventory --graph
 
-      - name: Validate Ansible playbook syntax
-        run: ansible-playbook ansible/deploy.yml --syntax-check
+      - name: Execute centralized local tests
+        id: centralized_tests
+        env:
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_TEST_MODE: ${{ inputs.test_mode }}
+          CI_TEST_TAG: ${{ inputs.test_tag }}
+        run: bash scripts/ci_report.sh
+
+      - name: Generate private verification summary
+        id: private_summary
+        if: ${{ !cancelled() && (steps.centralized_tests.outcome == 'success' || steps.centralized_tests.outcome == 'failure') }}
+        run: |
+          env -u GITHUB_STEP_SUMMARY python3 scripts/ci_summary.py "$CI_REPORT_ID" >/dev/null 2>&1
+
+      - name: Validate artifact security
+        id: artifact_security
+        if: ${{ !cancelled() && steps.private_summary.outcome == 'success' }}
+        run: python3 scripts/ci_artifact_security.py "$CI_REPORT_ID"
+
+      - name: Publish GitHub job summary
+        if: ${{ !cancelled() && steps.artifact_security.outcome == 'success' }}
+        run: |
+          cat "build/ci-reporting/$CI_REPORT_ID/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish verification artifacts
+        if: ${{ !cancelled() && steps.artifact_security.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: alph-ci-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/ci-reporting/${{ env.CI_REPORT_ID }}/execution.json
+            build/ci-reporting/${{ env.CI_REPORT_ID }}/report.json
+            build/ci-reporting/${{ env.CI_REPORT_ID }}/summary.md
+          retention-days: 7
+          if-no-files-found: error
+          include-hidden-files: false

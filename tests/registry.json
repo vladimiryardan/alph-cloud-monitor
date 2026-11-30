@@ -1,0 +1,646 @@
+{
+  "schema_version": 1,
+  "project": "alph-cloud-monitor",
+  "tag_taxonomy": {
+    "component": [
+      "monitor",
+      "lambda",
+      "dashboard",
+      "aggregation",
+      "frontend",
+      "s3",
+      "cloudfront",
+      "cognito",
+      "dynamodb",
+      "sns",
+      "scheduler",
+      "api-gateway",
+      "iam",
+      "terraform",
+      "ansible",
+      "ci",
+      "runner",
+      "jwt",
+      "pkce",
+      "auth"
+    ],
+    "classification": [
+      "unit",
+      "integration",
+      "security",
+      "smoke",
+      "e2e",
+      "validation",
+      "benchmark",
+      "drift"
+    ],
+    "execution": [
+      "local",
+      "aws",
+      "live",
+      "admin",
+      "interactive",
+      "read-only",
+      "mutating",
+      "slow"
+    ]
+  },
+  "suites": [
+    {
+      "id": "unit.monitor",
+      "description": "Monitor unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_lambda.py",
+        "-v"
+      ],
+      "tags": [
+        "lambda",
+        "local",
+        "monitor",
+        "read-only",
+        "unit"
+      ],
+      "expected_tests": 5,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.handler",
+      "description": "Handler unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_handler.py",
+        "-v"
+      ],
+      "tags": [
+        "dynamodb",
+        "lambda",
+        "local",
+        "monitor",
+        "read-only",
+        "sns",
+        "unit"
+      ],
+      "expected_tests": 6,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.dynamodb",
+      "description": "Dynamodb unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_dynamodb.py",
+        "-v"
+      ],
+      "tags": [
+        "dynamodb",
+        "local",
+        "monitor",
+        "read-only",
+        "unit"
+      ],
+      "expected_tests": 7,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.notifications",
+      "description": "Notifications unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_notifications.py",
+        "-v"
+      ],
+      "tags": [
+        "dynamodb",
+        "local",
+        "monitor",
+        "read-only",
+        "sns",
+        "unit"
+      ],
+      "expected_tests": 11,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.dashboard",
+      "description": "Dashboard unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_dashboard.py",
+        "-v"
+      ],
+      "tags": [
+        "api-gateway",
+        "dashboard",
+        "dynamodb",
+        "local",
+        "read-only",
+        "unit"
+      ],
+      "expected_tests": 16,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.aggregation",
+      "description": "Aggregation unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_aggregation.py",
+        "-v"
+      ],
+      "tags": [
+        "aggregation",
+        "dashboard",
+        "local",
+        "read-only",
+        "unit"
+      ],
+      "expected_tests": 8,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.chart",
+      "description": "Chart unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_chart_endpoint.py",
+        "-v"
+      ],
+      "tags": [
+        "aggregation",
+        "api-gateway",
+        "dashboard",
+        "local",
+        "read-only",
+        "unit"
+      ],
+      "expected_tests": 6,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.consolidated",
+      "description": "Consolidated unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_consolidated_dashboard.py",
+        "-v"
+      ],
+      "tags": [
+        "aggregation",
+        "api-gateway",
+        "dashboard",
+        "local",
+        "read-only",
+        "unit"
+      ],
+      "expected_tests": 10,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.jwt",
+      "description": "Jwt unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_jwt_routing.py",
+        "-v"
+      ],
+      "tags": [
+        "api-gateway",
+        "auth",
+        "dashboard",
+        "jwt",
+        "local",
+        "read-only",
+        "security",
+        "unit"
+      ],
+      "expected_tests": 7,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "validation.terraform-format",
+      "description": "Terraform formatting",
+      "command": [
+        "terraform",
+        "-chdir=terraform",
+        "fmt",
+        "-check",
+        "-recursive"
+      ],
+      "tags": [
+        "local",
+        "read-only",
+        "terraform",
+        "validation"
+      ],
+      "expected_tests": null,
+      "timeout_seconds": 60,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "validation.terraform-config",
+      "description": "Terraform configuration validation",
+      "command": [
+        "terraform",
+        "-chdir=terraform",
+        "validate",
+        "-no-color"
+      ],
+      "tags": [
+        "local",
+        "read-only",
+        "terraform",
+        "validation"
+      ],
+      "expected_tests": null,
+      "timeout_seconds": 60,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "validation.ansible",
+      "description": "Ansible deployment syntax",
+      "command": [
+        "ansible-playbook",
+        "ansible/deploy.yml",
+        "--syntax-check"
+      ],
+      "tags": [
+        "ansible",
+        "local",
+        "read-only",
+        "validation"
+      ],
+      "expected_tests": null,
+      "timeout_seconds": 60,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "integration.s3",
+      "description": "S3 security acceptance",
+      "command": [
+        "bash",
+        "tests/integration/test_s3_security.sh"
+      ],
+      "tags": [
+        "aws",
+        "frontend",
+        "integration",
+        "live",
+        "read-only",
+        "s3",
+        "security"
+      ],
+      "expected_tests": 9,
+      "timeout_seconds": 180,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "integration.cognito",
+      "description": "Cognito security configuration",
+      "command": [
+        "bash",
+        "tests/integration/test_cognito.sh"
+      ],
+      "tags": [
+        "auth",
+        "aws",
+        "cognito",
+        "integration",
+        "live",
+        "pkce",
+        "read-only",
+        "security"
+      ],
+      "expected_tests": 20,
+      "timeout_seconds": 180,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "integration.jwt",
+      "description": "JWT negative security tests",
+      "command": [
+        "bash",
+        "tests/integration/test_jwt_security.sh"
+      ],
+      "tags": [
+        "api-gateway",
+        "auth",
+        "aws",
+        "integration",
+        "jwt",
+        "live",
+        "read-only",
+        "security"
+      ],
+      "expected_tests": 8,
+      "timeout_seconds": 180,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "integration.dashboard-api",
+      "description": "Signed dashboard API acceptance",
+      "command": [
+        "@python",
+        "scripts/test_dashboard_api.py"
+      ],
+      "tags": [
+        "api-gateway",
+        "aws",
+        "dashboard",
+        "iam",
+        "integration",
+        "live",
+        "read-only",
+        "smoke"
+      ],
+      "expected_tests": 6,
+      "timeout_seconds": 180,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "security.cognito-pkce",
+      "description": "Interactive Cognito PKCE acceptance",
+      "command": [
+        "@python",
+        "scripts/test_cognito_pkce.py"
+      ],
+      "tags": [
+        "auth",
+        "aws",
+        "cognito",
+        "e2e",
+        "interactive",
+        "jwt",
+        "live",
+        "pkce",
+        "security"
+      ],
+      "expected_tests": 10,
+      "timeout_seconds": 600,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "security.authenticated-api",
+      "description": "Authenticated API security",
+      "command": [
+        "@python",
+        "scripts/test_authenticated_security.py"
+      ],
+      "tags": [
+        "api-gateway",
+        "auth",
+        "aws",
+        "cognito",
+        "e2e",
+        "interactive",
+        "jwt",
+        "live",
+        "security"
+      ],
+      "expected_tests": 6,
+      "timeout_seconds": 900,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "security.cloudfront-authenticated",
+      "description": "Authenticated CloudFront security",
+      "command": [
+        "@python",
+        "scripts/test_cloudfront_authenticated.py"
+      ],
+      "tags": [
+        "auth",
+        "aws",
+        "cloudfront",
+        "cognito",
+        "e2e",
+        "frontend",
+        "interactive",
+        "jwt",
+        "live",
+        "security"
+      ],
+      "expected_tests": 11,
+      "timeout_seconds": 600,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "security.cognito-iam",
+      "description": "Cognito IAM policy simulation",
+      "command": [
+        "bash",
+        "tests/integration/test_cognito_iam.sh"
+      ],
+      "tags": [
+        "admin",
+        "aws",
+        "cognito",
+        "iam",
+        "integration",
+        "live",
+        "read-only",
+        "security"
+      ],
+      "expected_tests": 75,
+      "timeout_seconds": 180,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "benchmark.dashboard-api",
+      "description": "Dashboard API performance benchmark",
+      "command": [
+        "@python",
+        "scripts/benchmark_dashboard_api.py"
+      ],
+      "tags": [
+        "api-gateway",
+        "aws",
+        "benchmark",
+        "dashboard",
+        "live",
+        "read-only",
+        "slow"
+      ],
+      "expected_tests": null,
+      "timeout_seconds": 600,
+      "enabled": true,
+      "default": false
+    },
+    {
+      "id": "integration.cloudfront-legacy",
+      "description": "Original CloudFront security acceptance",
+      "command": [
+        "bash",
+        "tests/integration/test_cloudfront.sh"
+      ],
+      "tags": [
+        "aws",
+        "cloudfront",
+        "frontend",
+        "integration",
+        "live",
+        "read-only",
+        "s3",
+        "security"
+      ],
+      "expected_tests": 12,
+      "timeout_seconds": 300,
+      "enabled": false,
+      "default": false,
+      "disabled_reason": "Requires review for two-origin architecture"
+    },
+    {
+      "id": "unit.git-changes",
+      "description": "Git change detection unit tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_git_changes.py",
+        "-v"
+      ],
+      "tags": [
+        "local",
+        "read-only",
+        "runner",
+        "unit"
+      ],
+      "expected_tests": 15,
+      "timeout_seconds": 120,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "unit.dependencies",
+      "description": "Dependency-aware selection tests",
+      "command": [
+        "@python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_dependencies.py",
+        "-v"
+      ],
+      "tags": [
+        "local",
+        "read-only",
+        "runner",
+        "unit"
+      ],
+      "expected_tests": 17,
+      "timeout_seconds": 30,
+      "enabled": true,
+      "default": true
+    },
+    {
+      "id": "validation.ansible-testing",
+      "description": "Validate centralized Ansible testing playbook",
+      "command": [
+        "ansible-playbook",
+        "ansible/test.yml",
+        "--syntax-check"
+      ],
+      "tags": [
+        "ansible",
+        "local",
+        "read-only",
+        "runner",
+        "validation"
+      ],
+      "expected_tests": null,
+      "timeout_seconds": 60,
+      "enabled": true,
+      "default": true
+    }
+  ]
+}
