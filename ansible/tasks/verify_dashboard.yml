@@ -1,0 +1,138 @@
+---
+- name: Retrieve dashboard Terraform outputs
+  ansible.builtin.command:
+    cmd: terraform output -json
+    chdir: "{{ terraform_dir }}"
+  register: dashboard_tf_outputs
+  changed_when: false
+  no_log: true
+
+- name: Extract dashboard configuration
+  ansible.builtin.set_fact:
+    dashboard_url: >-
+      {{ (dashboard_tf_outputs.stdout | from_json)
+      .cloudfront_dashboard_url.value | regex_replace('/$', '') }}
+    dashboard_api_id: >-
+      {{ (dashboard_tf_outputs.stdout | from_json)
+      .dashboard_api_id.value }}
+    dashboard_authorizer_id: >-
+      {{ (dashboard_tf_outputs.stdout | from_json)
+      .dashboard_jwt_authorizer_id.value }}
+    dashboard_scope: >-
+      {{ (dashboard_tf_outputs.stdout | from_json)
+      .cognito_api_scope.value }}
+    dashboard_issuer: >-
+      {{ (dashboard_tf_outputs.stdout | from_json)
+      .cognito_issuer_url.value }}
+    dashboard_client_id: >-
+      {{ (dashboard_tf_outputs.stdout | from_json)
+      .cognito_client_id.value }}
+
+- name: Validate dashboard HTTPS URL
+  ansible.builtin.assert:
+    that:
+      - dashboard_url is match('^https://[a-z0-9]+[.]cloudfront[.]net$')
+
+- name: Verify hosted dashboard asset integrity
+  ansible.builtin.uri:
+    url: "{{ dashboard_url }}/{{ item }}"
+    method: GET
+    return_content: true
+    status_code: 200
+    validate_certs: true
+    follow_redirects: none
+    timeout: 30
+  loop:
+    - index.html
+    - auth.js
+    - dashboard.js
+  register: dashboard_assets
+  changed_when: false
+
+- name: Compare hosted assets with local source
+  ansible.builtin.assert:
+    that:
+      - >-
+        (item.content | hash('sha256')) ==
+        (lookup('ansible.builtin.file',
+        project_root + '/app/' + item.item,
+        rstrip=false, lstrip=false) | hash('sha256'))
+    fail_msg: "Hosted asset mismatch: {{ item.item }}"
+    success_msg: "Hosted asset verified: {{ item.item }}"
+  loop: "{{ dashboard_assets.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Verify anonymous dashboard API rejection
+  ansible.builtin.uri:
+    url: "{{ dashboard_url }}/browser/api/dashboard?period=24h"
+    method: GET
+    status_code: 401
+    validate_certs: true
+    follow_redirects: none
+    timeout: 30
+  register: dashboard_anonymous
+  changed_when: false
+
+- name: Retrieve dashboard API routes
+  ansible.builtin.command:
+    argv:
+      - aws
+      - apigatewayv2
+      - get-routes
+      - --api-id
+      - "{{ dashboard_api_id }}"
+      - --output
+      - json
+  register: dashboard_routes
+  changed_when: false
+
+- name: Extract browser API route
+  ansible.builtin.set_fact:
+    dashboard_browser_route: >-
+      {{ (dashboard_routes.stdout | from_json).Items
+      | selectattr('RouteKey', 'equalto',
+      'GET /browser/api/dashboard') | list }}
+
+- name: Verify dashboard route authorization
+  ansible.builtin.assert:
+    that:
+      - dashboard_browser_route | length == 1
+      - dashboard_browser_route[0].AuthorizationType == 'JWT'
+      - dashboard_browser_route[0].AuthorizerId == dashboard_authorizer_id
+      - dashboard_browser_route[0].AuthorizationScopes == [dashboard_scope]
+
+- name: Retrieve dashboard JWT authorizer
+  ansible.builtin.command:
+    argv:
+      - aws
+      - apigatewayv2
+      - get-authorizer
+      - --api-id
+      - "{{ dashboard_api_id }}"
+      - --authorizer-id
+      - "{{ dashboard_authorizer_id }}"
+      - --output
+      - json
+  register: dashboard_authorizer
+  changed_when: false
+
+- name: Verify JWT authorizer configuration
+  ansible.builtin.assert:
+    that:
+      - (dashboard_authorizer.stdout | from_json).AuthorizerType == 'JWT'
+      - (dashboard_authorizer.stdout | from_json).JwtConfiguration.Issuer == dashboard_issuer
+      - (dashboard_authorizer.stdout | from_json).JwtConfiguration.Audience == [dashboard_client_id]
+      - (dashboard_authorizer.stdout | from_json).IdentitySource == ['$request.header.Authorization']
+
+- name: Record dashboard verification results
+  ansible.builtin.set_fact:
+    dashboard_verification:
+      status: PASSED
+      url: "{{ dashboard_url }}"
+      hosted_assets: PASSED
+      hosted_asset_count: "{{ dashboard_assets.results | length }}"
+      anonymous_http_status: "{{ dashboard_anonymous.status }}"
+      jwt_authorization: PASSED
+      required_scope: "{{ dashboard_scope }}"
+      interactive_login: NOT_EXECUTED

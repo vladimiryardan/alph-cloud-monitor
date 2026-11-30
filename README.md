@@ -132,3 +132,9 @@ API Gateway JWT authorization.
 
 See [Frontend Authentication](docs/frontend-authentication.md)
 for architecture, security controls and verification results.
+
+### Integrated deployment
+
+See [Integrated Ansible Deployment](docs/ansible-deployment.md)
+for deployment orchestration, dashboard verification,
+approval controls and deployment reporting.

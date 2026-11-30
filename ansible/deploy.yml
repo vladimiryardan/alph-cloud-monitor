@@ -109,6 +109,15 @@
           Terraform planning is blocked.
         success_msg: Mandatory local testing passed.
 
+    - name: Execute mandatory frontend tests
+      ansible.builtin.command:
+        argv:
+          - bash
+          - scripts/test_frontend.sh
+        chdir: "{{ project_root }}"
+      register: frontend_tests
+      changed_when: false
+
     - name: Ensure build directory exists
       ansible.builtin.file:
         path: "{{ build_dir }}"
@@ -157,6 +166,8 @@
           terraform_changes_detected: true
           terraform_apply_enabled: false
           terraform_apply_executed: false
+          frontend_tests: PASSED
+          dashboard_verification: SKIPPED
           infrastructure_smoke_tests: SKIPPED
           lambda_invocation: SKIPPED
           deployment_status: PLAN_ONLY
@@ -289,6 +300,9 @@
       ansible.builtin.debug:
         var: monitor_result
 
+    - name: Verify secure dashboard deployment
+      ansible.builtin.import_tasks: tasks/verify_dashboard.yml
+
     - name: Generate deployment report
       ansible.builtin.set_fact:
         deployment_report:
@@ -317,6 +331,8 @@
           http_status: "{{ monitor_result.status_code }}"
           response_time_ms: "{{ monitor_result.response_time_ms }}"
           timestamp: "{{ monitor_result.timestamp }}"
+          frontend_tests: PASSED
+          dashboard_verification: "{{ dashboard_verification }}"
           deployment_status: SUCCESS
 
     - name: Save deployment report
