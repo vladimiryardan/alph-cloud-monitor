@@ -138,3 +138,8 @@ for architecture, security controls and verification results.
 See [Integrated Ansible Deployment](docs/ansible-deployment.md)
 for deployment orchestration, dashboard verification,
 approval controls and deployment reporting.
+
+### Terraform remote state
+
+See [Terraform Remote State](docs/terraform-remote-state.md)
+for backend security, migration verification and recovery.
