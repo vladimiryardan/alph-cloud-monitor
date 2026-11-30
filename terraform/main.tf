@@ -1,8 +1,9 @@
 # Package the Python Lambda application
 data "archive_file" "lambda_package" {
-  type        = "zip"
-  source_file = "${path.module}/../app/lambda_function.py"
-  output_path = "${path.module}/../build/lambda.zip"
+  output_file_mode = "0644"
+  type             = "zip"
+  source_file      = "${path.module}/../app/lambda_function.py"
+  output_path      = "${path.module}/../build/lambda.zip"
 }
 
 # Reference the existing Lambda execution role

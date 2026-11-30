@@ -7,9 +7,10 @@ locals {
 }
 
 data "archive_file" "dashboard_package" {
-  type        = "zip"
-  source_file = "${path.module}/../app/dashboard.py"
-  output_path = "${path.module}/../build/dashboard.zip"
+  output_file_mode = "0644"
+  type             = "zip"
+  source_file      = "${path.module}/../app/dashboard.py"
+  output_path      = "${path.module}/../build/dashboard.zip"
 }
 
 resource "aws_cloudwatch_log_group" "dashboard" {
