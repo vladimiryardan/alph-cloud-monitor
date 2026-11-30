@@ -151,3 +151,43 @@ for backend security, migration verification and recovery.
 - [Automated Terraform Planning](docs/terraform-planning.md)
 
 - [Project Closeout](docs/project-closeout.md)
+
+## Technology Stack & Engineering Capabilities
+
+![ALPH Cloud Monitor Technology Stack](docs/technology-stack.png)
+
+| Domain | Technologies |
+|---|---|
+| Cloud Computing | Amazon Web Services (AWS) |
+| Serverless Architecture | Lambda, EventBridge, API Gateway |
+| Infrastructure as Code | Terraform, Ansible |
+| Programming | Python, JavaScript, Bash |
+| DevOps and CI/CD | Git, GitHub Actions |
+| Security and Identity | IAM, OIDC, Cognito, JWT, PKCE |
+| Database and Storage | DynamoDB, Amazon S3 |
+| Content Delivery | CloudFront |
+| Monitoring and Alerting | CloudWatch, SNS |
+| Development Environment | Linux, WSL, Windows |
+| Automated Testing | Python unittest, Node.js Test Runner |
+| Infrastructure Management | Remote State, State Locking |
+
+### Engineering Skills Demonstrated
+
+- Cloud architecture and serverless application development
+- Infrastructure provisioning and configuration management
+- Secure cloud authentication and authorization
+- Automated CI/CD with manual deployment approval
+- Infrastructure consistency and drift detection
+- Automated unit, integration and security testing
+- Monitoring, observability and incident notification
+- Cloud cost optimization
+- Technical documentation and operational readiness
+
+### Verified Project Results
+
+- 108 Python unit tests passed
+- 16 frontend tests passed
+- Continuous website monitoring every five minutes
+- Consistent Terraform plans across WSL and GitHub Actions
+- Successful approval-controlled deployment verification
+- Automated infrastructure-changing apply intentionally disabled
