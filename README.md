@@ -147,3 +147,5 @@ for backend security, migration verification and recovery.
 - [GitHub OIDC Authentication](docs/github-oidc.md)
 
 - [Ansible Local and OIDC Authentication](docs/ansible-authentication.md)
+
+- [Automated Terraform Planning](docs/terraform-planning.md)
