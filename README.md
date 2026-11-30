@@ -1,5 +1,12 @@
 # ALPH Cloud Monitor
 
+## Live Dashboard
+
+**[Launch ALPH Cloud Monitor](https://d11bawc37ppd80.cloudfront.net/)**
+
+Secured through Amazon Cognito authentication.
+
+
 A serverless website monitoring application built with
 AWS Lambda, Python, Terraform, and Ansible.
 
@@ -191,3 +198,21 @@ for backend security, migration verification and recovery.
 - Consistent Terraform plans across WSL and GitHub Actions
 - Successful approval-controlled deployment verification
 - Automated infrastructure-changing apply intentionally disabled
+
+## Project Screenshots & Architecture
+
+### Alph Cloud Monitor
+
+![Alph Cloud Monitor](docs/Alph%20Cloud%20Monitor.jpg)
+
+### Architecture Overview
+
+![Architecture Overview](docs/Architecture%20Overview.png)
+
+### Sns
+
+![Sns](docs/SNS.png)
+
+### Dynamodb
+
+![Dynamodb](docs/dynamodb.jpg)
