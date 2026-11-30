@@ -143,3 +143,5 @@ approval controls and deployment reporting.
 
 See [Terraform Remote State](docs/terraform-remote-state.md)
 for backend security, migration verification and recovery.
+
+- [GitHub OIDC Authentication](docs/github-oidc.md)
