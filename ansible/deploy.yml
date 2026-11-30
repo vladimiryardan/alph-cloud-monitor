@@ -195,6 +195,17 @@
       when: aws_auth_mode == 'oidc-plan'
 
 
+    - name: Enforce initial OIDC deployment safety guard
+      ansible.builtin.assert:
+        that:
+          - not (terraform_apply_enabled | bool)
+          - terraform_plan.rc == 0
+        fail_msg: >-
+          OIDC deployment blocked. Initial deployment
+          requires apply disabled and zero proposed changes.
+        success_msg: OIDC zero-change deployment guard passed.
+      when: aws_auth_mode == 'oidc-deploy'
+
     - name: Apply approved Terraform changes
       ansible.builtin.command:
         cmd: terraform apply -input=false tfplan
