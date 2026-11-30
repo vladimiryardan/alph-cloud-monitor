@@ -66,3 +66,9 @@ Completed November 30, 2026:
 ![SNS monitoring](SNS.png)
 
 ![DynamoDB monitoring history](dynamodb.jpg)
+
+## Security verification
+
+See [Dashboard Security Verification](security-verification.md)
+for deployed authorization checks, frontend security
+regression results and deferred security coverage.

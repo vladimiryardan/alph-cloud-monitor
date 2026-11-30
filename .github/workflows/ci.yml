@@ -62,7 +62,7 @@ jobs:
         run: |
           node --check app/auth.js
           node --check app/dashboard.js
-          node --test tests/frontend/test_auth.cjs
+          node --test tests/frontend/test_auth.cjs tests/frontend/test_dashboard_auth.cjs
 
       - name: Set up Python
         uses: actions/setup-python@v5
