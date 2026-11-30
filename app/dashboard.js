@@ -2,6 +2,59 @@
 
 let selectedPeriod = "24h";
 let loading = false;
+let authReady = false;
+let accessDenied = false;
+
+const localMode = (
+    location.protocol === "http:" &&
+    ["localhost", "127.0.0.1"].includes(location.hostname) &&
+    location.port === "8080"
+);
+
+function canRefresh() {
+    return authReady && !accessDenied &&
+        (localMode || ALPHAuth.isAuthenticated());
+}
+
+function updateAuthUI(message = "") {
+    const signedIn = !localMode && ALPHAuth.isAuthenticated();
+
+    $("auth-controls").hidden = localMode;
+    $("login-button").hidden = signedIn;
+    $("logout-button").hidden = !signedIn;
+
+    setText("auth-status", message ||
+        (signedIn ? "Signed in" : "Sign in required"));
+
+    $("refresh-button").disabled = !canRefresh() || loading;
+
+    document.querySelectorAll("[data-period]")
+        .forEach(button => {
+            button.disabled = !canRefresh() || loading;
+        });
+}
+
+function hideDashboardData() {
+    document.querySelectorAll("main > :not(header)")
+        .forEach(element => element.hidden = true);
+}
+
+function showDashboardData() {
+    document.querySelectorAll("main > :not(header)")
+        .forEach(element => element.hidden = false);
+}
+
+async function beginLogin() {
+    try {
+        hideDashboardData();
+        $("login-button").disabled = true;
+        updateAuthUI("Redirecting to sign in...");
+        await ALPHAuth.login();
+    } catch {
+        $("login-button").disabled = false;
+        updateAuthUI("Unable to sign in. Please retry.");
+    }
+}
 
 const $ = id => document.getElementById(id);
 
@@ -28,13 +81,32 @@ function formatDate(value) {
 }
 
 async function fetchJSON(path) {
+    const headers = {};
+
+    if (!localMode) {
+        const token = ALPHAuth.getAccessToken();
+
+        if (!token) {
+            const error = new Error("Authentication required");
+            error.status = 401;
+            throw error;
+        }
+
+        headers.Authorization = `Bearer ${token}`;
+    }
+
     const response = await fetch(path, {
+        headers,
         cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
         signal: AbortSignal.timeout(30000)
     });
 
     if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        const error = new Error(`HTTP ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
 
     return response.json();
@@ -317,7 +389,13 @@ function renderChart(data) {
 }
 
 async function refreshDashboard() {
-    if (loading) return;
+    if (loading || !authReady || accessDenied) return;
+
+    if (!localMode && !ALPHAuth.isAuthenticated()) {
+        hideDashboardData();
+        await beginLogin();
+        return;
+    }
 
     loading = true;
 
@@ -331,10 +409,14 @@ async function refreshDashboard() {
 
     try {
         const data = await fetchJSON(
-            `/api/dashboard?period=${period}`
+            `${localMode ? "/api/dashboard" :
+                "/browser/api/dashboard"}?period=${period}`
         );
 
+        if (!canRefresh()) return;
+
         const { status, summary, history, chart } = data;
+        showDashboardData();
 
         renderStatus(status);
         renderSummary(summary);
@@ -347,7 +429,22 @@ async function refreshDashboard() {
         );
 
     } catch (error) {
-        console.error("Dashboard refresh failed:", error);
+        if (!localMode && error.status === 401) {
+            ALPHAuth.clearToken();
+            hideDashboardData();
+            $("login-button").disabled = false;
+            setText("connection-status", "Session rejected");
+            return;
+        }
+
+        if (!localMode && error.status === 403) {
+            accessDenied = true;
+            hideDashboardData();
+            updateAuthUI("Access denied. Sign out and retry.");
+            return;
+        }
+
+        console.error("Dashboard refresh failed:", error.message);
 
         $("connection-status").className =
             "status red";
@@ -365,11 +462,13 @@ async function refreshDashboard() {
     } finally {
         loading = false;
 
-        $("refresh-button").disabled = false;
         $("refresh-button").textContent = "Refresh";
 
-        document.querySelectorAll("[data-period]")
-            .forEach(button => button.disabled = false);
+        if (accessDenied) {
+            updateAuthUI("Access denied. Sign out and retry.");
+        } else {
+            updateAuthUI();
+        }
     }
 }
 
@@ -395,10 +494,50 @@ $("refresh-button").addEventListener(
     "click", refreshDashboard
 );
 
-refreshDashboard();
+$("login-button").addEventListener("click", beginLogin);
+
+$("logout-button").addEventListener("click", () => {
+    authReady = false;
+    hideDashboardData();
+    ALPHAuth.logout();
+});
+
+async function initializeDashboard() {
+    if (localMode) {
+        authReady = true;
+        updateAuthUI();
+        await refreshDashboard();
+        return;
+    }
+
+    hideDashboardData();
+
+    try {
+        const authenticated = await ALPHAuth.initialize();
+        authReady = true;
+        updateAuthUI();
+
+        if (authenticated) {
+            await refreshDashboard();
+        } else {
+            setText("connection-status", "Sign in required");
+        }
+    } catch {
+        authReady = true;
+        updateAuthUI("Authentication failed. Please sign in again.");
+    }
+}
+
+initializeDashboard();
 
 setInterval(() => {
-    if (!document.hidden) {
+    if (!document.hidden && authReady && !accessDenied &&
+        (localMode || ALPHAuth.isAuthenticated())) {
         refreshDashboard();
+    } else if (!localMode && authReady && !accessDenied &&
+               $("logout-button").hidden === false) {
+        hideDashboardData();
+        ALPHAuth.clearToken();
+        beginLogin();
     }
 }, 60000);

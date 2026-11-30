@@ -123,3 +123,12 @@ Preview dependency-aware selection:
 
 See [Testing Framework](docs/testing-framework.md)
 for execution safety, commands and CI reporting.
+
+## Frontend Authentication
+
+The hosted dashboard uses Amazon Cognito authorization
+code flow with PKCE, memory-only access tokens and
+API Gateway JWT authorization.
+
+See [Frontend Authentication](docs/frontend-authentication.md)
+for architecture, security controls and verification results.

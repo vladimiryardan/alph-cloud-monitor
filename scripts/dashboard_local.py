@@ -80,9 +80,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if parsed.path == "/dashboard.js":
+        if parsed.path in ("/dashboard.js", "/auth.js"):
             content = (
-                ROOT / "app" / "dashboard.js"
+                ROOT / "app" / parsed.path.lstrip("/")
             ).read_bytes()
 
             self.send_content(

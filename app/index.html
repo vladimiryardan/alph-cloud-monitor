@@ -176,6 +176,10 @@
             .metrics { grid-template-columns: 1fr; }
             .metric-value { font-size: 24px; }
         }
+
+        [hidden] {
+            display: none !important;
+        }
     </style>
 </head>
 
@@ -192,6 +196,11 @@
         <div id="connection-status" class="status yellow">
             &#9679; NOT CONNECTED
         </div>
+        <div id="auth-controls" hidden>
+        <span id="auth-status" role="status"></span>
+        <button id="login-button" hidden>Sign in</button>
+        <button id="logout-button" hidden>Sign out</button>
+    </div>
     </header>
 
     <section>
@@ -309,6 +318,7 @@
     </footer>
 </main>
 
+<script src="/auth.js"></script>
 <script src="/dashboard.js"></script>
 </body>
 </html>
