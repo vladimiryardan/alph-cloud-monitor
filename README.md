@@ -106,3 +106,20 @@ The monitoring infrastructure now supports:
 
 See the [Scheduled Monitoring Documentation](docs/scheduled-monitoring.md)
 for configuration, deployment instructions, testing and known limitations.
+
+## Testing Framework
+
+Run the centralized local tests:
+
+    bash scripts/test.sh
+
+List available suites:
+
+    bash scripts/test.sh --list
+
+Preview dependency-aware selection:
+
+    bash scripts/test.sh --changed --dry-run
+
+See [Testing Framework](docs/testing-framework.md)
+for execution safety, commands and CI reporting.
