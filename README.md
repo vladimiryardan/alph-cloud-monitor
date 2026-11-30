@@ -149,3 +149,5 @@ for backend security, migration verification and recovery.
 - [Ansible Local and OIDC Authentication](docs/ansible-authentication.md)
 
 - [Automated Terraform Planning](docs/terraform-planning.md)
+
+- [Project Closeout](docs/project-closeout.md)
